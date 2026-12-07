@@ -9,6 +9,7 @@ window.SafraSim.UI = (function () {
 
   let game = null;
   let currentModal = null;
+  let activeMobileSheet = null; // 'left' | 'right' | null
   let floatingNodes = {};
   let lastInspectorSig = '';
   let lastMissionsSig = '';
@@ -52,16 +53,61 @@ window.SafraSim.UI = (function () {
       });
     });
 
-    document.querySelectorAll('.dock-btn').forEach((b) => {
-      b.addEventListener('click', () => { Audio.init(); openModal(b.dataset.modal); });
+    document.querySelectorAll('.dock-btn[data-modal]').forEach((b) => {
+      b.addEventListener('click', () => { Audio.init(); closeMobileSheets(); openModal(b.dataset.modal); });
     });
     $('modal-close').addEventListener('click', closeModal);
     $('modal-backdrop').addEventListener('click', (e) => {
       if (e.target === $('modal-backdrop')) closeModal();
     });
 
+    // Controles Mobile (Bottom Sheets deslizáveis)
+    $('btn-mob-left').addEventListener('click', () => {
+      Audio.init();
+      toggleMobileSheet('left');
+    });
+    $('btn-mob-right').addEventListener('click', () => {
+      Audio.init();
+      toggleMobileSheet('right');
+    });
+    document.querySelectorAll('[data-close-sheets]').forEach((b) => {
+      b.addEventListener('click', closeMobileSheets);
+    });
+    $('btn-mob-cam-farm').addEventListener('click', () => { game.setCameraPreset('farm'); closeMobileSheets(); });
+    $('btn-mob-cam-hub').addEventListener('click', () => { game.setCameraPreset('hub'); closeMobileSheets(); });
+    $('btn-mob-save').addEventListener('click', () => game.saveGame(false));
+    $('btn-mob-reset').addEventListener('click', () => {
+      if (confirm('Reiniciar a fazenda do zero?')) game.resetGame();
+    });
+
     buildFloatingLabels();
     updateHUD(true);
+  }
+
+  function isMobileView() {
+    return window.innerWidth <= 960;
+  }
+
+  function openMobileSheet(side) {
+    if (!isMobileView()) return;
+    activeMobileSheet = side;
+    $('left-panel').classList.toggle('sheet-open', side === 'left');
+    $('inspector-panel').classList.toggle('sheet-open', side === 'right');
+    $('btn-mob-left').classList.toggle('sheet-active', side === 'left');
+    $('btn-mob-right').classList.toggle('sheet-active', side === 'right');
+  }
+
+  function closeMobileSheets() {
+    activeMobileSheet = null;
+    $('left-panel').classList.remove('sheet-open');
+    $('inspector-panel').classList.remove('sheet-open');
+    $('btn-mob-left').classList.remove('sheet-active');
+    $('btn-mob-right').classList.remove('sheet-active');
+  }
+
+  function toggleMobileSheet(side) {
+    if (activeMobileSheet === side) closeMobileSheets();
+    else openMobileSheet(side);
   }
 
   function buildFloatingLabels() {
@@ -75,7 +121,7 @@ window.SafraSim.UI = (function () {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         Audio.init();
-        game.selectTarget('field', f.def.id, false);
+        game.selectTarget('field', f.def.id, false, true);
       });
       container.appendChild(el);
       floatingNodes['field_' + f.def.id] = { el, kind: 'field', id: f.def.id };
@@ -87,7 +133,7 @@ window.SafraSim.UI = (function () {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         Audio.init();
-        game.selectTarget('building', b.id, false);
+        game.selectTarget('building', b.id, false, true);
       });
       container.appendChild(el);
       floatingNodes['bldg_' + b.id] = { el, kind: 'building', id: b.id };
@@ -274,7 +320,7 @@ window.SafraSim.UI = (function () {
       `;
     }).join('');
     $('fields-quick-list').querySelectorAll('[data-fq]').forEach((row) => {
-      row.addEventListener('click', () => game.selectTarget('field', Number(row.dataset.fq), true));
+      row.addEventListener('click', () => game.selectTarget('field', Number(row.dataset.fq), true, true));
     });
 
     // 5. Card de Evento Narrativo Imersivo
@@ -286,6 +332,12 @@ window.SafraSim.UI = (function () {
 
   function renderHudMissions(s, force) {
     $('missions-done-badge').textContent = `${s.missionsCompletedCount || 0} feitas`;
+    const hasClaimable = s.activeMissions.some((m) => m.progress >= m.target);
+    const mobLeftBtn = $('btn-mob-left');
+    if (mobLeftBtn) {
+      mobLeftBtn.style.borderColor = hasClaimable ? '#eab308' : '';
+      mobLeftBtn.style.boxShadow = hasClaimable ? '0 0 12px rgba(234,179,8,0.65)' : '';
+    }
     const sig = JSON.stringify(s.activeMissions.map((m) => [m.id, m.progress, m.target]));
     if (!force && sig === lastMissionsSig) return;
     lastMissionsSig = sig;
@@ -833,5 +885,5 @@ window.SafraSim.UI = (function () {
     }
   }
 
-  return { init, updateHUD, updateFloatingLabels, spawnFloatText, openModal, closeModal, toast };
+  return { init, updateHUD, updateFloatingLabels, spawnFloatText, openMobileSheet, closeMobileSheets, openModal, closeModal, toast };
 })();

@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e181d" />
   <title>SAFRA REAL 3D — Estratégia Agronômica (Estilo Travian)</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -44,7 +45,7 @@
         <span class="label">TRATORES</span>
         <strong id="hud-tractors">1/1 Livres</strong>
       </div>
-      <div class="stat-pill">
+      <div class="stat-pill hide-xs">
         <span class="label">SILO</span>
         <strong id="hud-silo">0 / 500 sc</strong>
       </div>
@@ -52,32 +53,37 @@
         <span class="label" id="hud-season-sub">ESTAÇÃO • DIA 1/7</span>
         <strong id="hud-season">☀️ Safra Verão</strong>
       </div>
-      <div class="stat-pill">
+      <div class="stat-pill hide-sm">
         <span class="label">DIA &amp; CLIMA</span>
         <strong id="hud-weather">Dia 1 • ☀️ → ☀️⛅🌧️</strong>
       </div>
     </div>
 
     <div class="top-controls">
-      <button class="btn-chip harvest-all" id="btn-harvest-all" style="display:none;" title="Despachar colheitadeiras para talhões maduros">🌾 Colher Prontos</button>
-      <div class="time-group" title="Câmera Rápida">
+      <button class="btn-chip harvest-all" id="btn-harvest-all" style="display:none;" title="Despachar colheitadeiras para talhões maduros">🌾 Colher</button>
+      <div class="time-group hide-sm" title="Câmera Rápida">
         <button class="btn-chip" id="btn-cam-farm">🗺️ Fazenda</button>
         <button class="btn-chip" id="btn-cam-hub">🏠 Sede</button>
       </div>
       <div class="time-group">
         <button class="btn-chip" data-speed="1">1x</button>
-        <button class="btn-chip" data-speed="3">3x</button>
+        <button class="btn-chip hide-xs" data-speed="3">3x</button>
         <button class="btn-chip" data-speed="10">10x</button>
-        <button class="btn-chip accent" id="btn-skip-day" title="Avançar 1 dia (Tecla 4)">+1 Dia</button>
+        <button class="btn-chip accent" id="btn-skip-day" title="Avançar 1 dia (Tecla 4)">+1D</button>
       </div>
       <button class="btn-icon" id="btn-mute" title="Áudio">🔊</button>
-      <button class="btn-icon" id="btn-save" title="Salvar">💾</button>
-      <button class="btn-icon danger" id="btn-reset" title="Novo Jogo">↺</button>
+      <button class="btn-icon hide-xs" id="btn-save" title="Salvar">💾</button>
+      <button class="btn-icon danger hide-xs" id="btn-reset" title="Novo Jogo">↺</button>
     </div>
   </header>
 
-  <!-- Painel Esquerdo: Missões Renováveis + Filas Travian + Talhões -->
-  <aside class="panel panel-left">
+  <!-- Painel Esquerdo: Missões Renováveis + Filas Travian + Talhões (Bottom Sheet no Celular!) -->
+  <aside class="panel panel-left" id="left-panel">
+    <div class="mobile-sheet-bar">
+      <span>🎯 Missões, Filas &amp; Mapa</span>
+      <button class="btn-sheet-close" data-close-sheets="1">✕ Fechar</button>
+    </div>
+
     <div class="panel-header">
       <span>🎯 Missões Ativas</span>
       <span id="missions-done-badge" class="badge gold">0 feitas</span>
@@ -107,10 +113,22 @@
       <span>🌾 Talhões (Clique p/ focar)</span>
     </div>
     <div id="fields-quick-list" class="fields-quick-list"></div>
+
+    <!-- Atalhos extras no celular -->
+    <div class="mobile-extra-actions">
+      <button class="btn-act" id="btn-mob-cam-farm">🗺️ Ver Fazenda</button>
+      <button class="btn-act" id="btn-mob-cam-hub">🏠 Ver Sede</button>
+      <button class="btn-act" id="btn-mob-save">💾 Salvar</button>
+      <button class="btn-act" id="btn-mob-reset">↺ Reiniciar</button>
+    </div>
   </aside>
 
-  <!-- Painel Direito: Inspector com Abas Limpas (Plantar / Manejo / Evoluir) -->
+  <!-- Painel Direito: Inspector com Abas Limpas (Bottom Sheet no Celular!) -->
   <aside class="panel panel-right" id="inspector-panel">
+    <div class="mobile-sheet-bar">
+      <span>🌱 Painel do Talhão / Prédio</span>
+      <button class="btn-sheet-close" data-close-sheets="1">✕ Fechar</button>
+    </div>
     <div id="inspector-content"></div>
   </aside>
 
@@ -120,13 +138,15 @@
   <!-- Toasts -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- Dock Inferior -->
+  <!-- Dock Inferior (PC + Mobile adaptado!) -->
   <nav class="bottom-dock">
-    <button class="dock-btn" data-modal="hub"><span>🏠</span>Sede &amp; Obras</button>
-    <button class="dock-btn" data-modal="supplies"><span>🛒</span>Insumos</button>
-    <button class="dock-btn" data-modal="fleet"><span>🚜</span>Frota</button>
-    <button class="dock-btn" data-modal="market"><span>📈</span>Silo &amp; Bolsa</button>
-    <button class="dock-btn" data-modal="guide"><span>🏆</span>Carreira &amp; Diário</button>
+    <button class="dock-btn mobile-only" id="btn-mob-left"><span>🎯</span><small>Missões</small></button>
+    <button class="dock-btn mobile-only" id="btn-mob-right"><span>🌱</span><small>Talhão</small></button>
+    <button class="dock-btn" data-modal="hub"><span>🏠</span><small>Sede</small></button>
+    <button class="dock-btn" data-modal="supplies"><span>🛒</span><small>Insumos</small></button>
+    <button class="dock-btn" data-modal="fleet"><span>🚜</span><small>Frota</small></button>
+    <button class="dock-btn" data-modal="market"><span>📈</span><small>Bolsa</small></button>
+    <button class="dock-btn" data-modal="guide"><span>🏆</span><small>Carreira</small></button>
   </nav>
 
   <!-- Modal -->

@@ -337,9 +337,15 @@ window.SafraSim.Game = (function () {
     scene.fog = new THREE.FogExp2(0x7cc4f5, 0.0046);
 
     camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.5, 260);
+    // Em telas verticais (celular), afasta um pouco a câmera inicial para caber toda a fazenda!
+    if (window.innerWidth < 760) {
+      camDist = 72;
+      camGoalDist = 72;
+      camPitch = 0.82;
+    }
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -407,12 +413,63 @@ window.SafraSim.Game = (function () {
       lastMouse = { x: e.clientX, y: e.clientY };
     });
     window.addEventListener('mouseup', (e) => {
-      if (isDragging && !dragMoved && e.target === dom) pickObjectAtMouse(e);
+      if (isDragging && !dragMoved && e.target === dom) pickObjectAtPoint(e.clientX, e.clientY);
       isDragging = false;
     });
     dom.addEventListener('wheel', (e) => {
-      camGoalDist = Math.max(18, Math.min(82, camGoalDist + e.deltaY * 0.032));
+      camGoalDist = Math.max(18, Math.min(92, camGoalDist + e.deltaY * 0.032));
     }, { passive: true });
+
+    // Gestos Touch nativos para Celular (1 dedo girar, 2 dedos pinça zoom, toque seleciona!)
+    let touchMode = 'none';
+    let lastTouch = { x: 0, y: 0 };
+    let touchMoved = false;
+    let pinchStartDist = 0;
+
+    dom.addEventListener('touchstart', (e) => {
+      Audio.init();
+      if (e.touches.length === 1) {
+        touchMode = 'drag';
+        touchMoved = false;
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2) {
+        touchMode = 'pinch';
+        touchMoved = true;
+        pinchStartDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: false });
+
+    dom.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (touchMode === 'drag' && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - lastTouch.x;
+        const dy = e.touches[0].clientY - lastTouch.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5) touchMoved = true;
+        camYaw -= dx * 0.0075;
+        camPitch = Math.max(0.32, Math.min(1.28, camPitch + dy * 0.006));
+        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (touchMode === 'pinch' && e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const delta = pinchStartDist - dist;
+        camGoalDist = Math.max(20, Math.min(95, camGoalDist + delta * 0.14));
+        pinchStartDist = dist;
+      }
+    }, { passive: false });
+
+    dom.addEventListener('touchend', (e) => {
+      if (touchMode === 'drag' && !touchMoved && e.changedTouches.length === 1) {
+        const t = e.changedTouches[0];
+        pickObjectAtPoint(t.clientX, t.clientY);
+      }
+      if (e.touches.length === 0) touchMode = 'none';
+    });
+
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (e.key === '1') setTimeScale(1);
@@ -422,11 +479,11 @@ window.SafraSim.Game = (function () {
     });
   }
 
-  function pickObjectAtMouse(e) {
+  function pickObjectAtPoint(clientX, clientY) {
     const ray = new THREE.Raycaster();
     const mouse = new THREE.Vector2(
-      (e.clientX / window.innerWidth) * 2 - 1,
-      -(e.clientY / window.innerHeight) * 2 + 1
+      (clientX / window.innerWidth) * 2 - 1,
+      -(clientY / window.innerHeight) * 2 + 1
     );
     ray.setFromCamera(mouse, camera);
     const pickables = [
@@ -436,8 +493,8 @@ window.SafraSim.Game = (function () {
     const hits = ray.intersectObjects(pickables, false);
     if (hits.length > 0) {
       const ud = hits[0].object.userData;
-      if (ud && ud.kind === 'field') selectTarget('field', ud.id, false);
-      else if (ud && ud.kind === 'building') selectTarget('building', ud.id, false);
+      if (ud && ud.kind === 'field') selectTarget('field', ud.id, false, true);
+      else if (ud && ud.kind === 'building') selectTarget('building', ud.id, false, true);
     }
   }
 
@@ -451,20 +508,25 @@ window.SafraSim.Game = (function () {
   // Seleção, Abas e Câmera
   // ==========================================================================
 
-  function selectTarget(kind, id, focusCam) {
+  function selectTarget(kind, id, focusCam, openMobileDrawer) {
     Audio.playClick();
     state.selected = { kind, id };
     world.fields.forEach((f) => { f.dirtyVisual = true; });
     if (focusCam) {
       if (kind === 'field') {
         const f = world.fields[id];
-        if (f) { camGoalTarget.set(f.cx, 0, f.cz); camGoalDist = 28; }
+        if (f) { camGoalTarget.set(f.cx, 0, f.cz); camGoalDist = window.innerWidth < 760 ? 34 : 28; }
       } else if (kind === 'building') {
         const b = Agro.BUILDINGS[id];
-        if (b) { camGoalTarget.set(b.pos.x, 0, b.pos.z); camGoalDist = 24; }
+        if (b) { camGoalTarget.set(b.pos.x, 0, b.pos.z); camGoalDist = window.innerWidth < 760 ? 30 : 24; }
       }
     }
-    if (window.SafraSim.UI) window.SafraSim.UI.updateHUD(true);
+    if (window.SafraSim.UI) {
+      window.SafraSim.UI.updateHUD(true);
+      if (openMobileDrawer && window.SafraSim.UI.openMobileSheet) {
+        window.SafraSim.UI.openMobileSheet('right');
+      }
+    }
   }
 
   function setInspectorTab(tab) {
@@ -475,8 +537,9 @@ window.SafraSim.Game = (function () {
 
   function setCameraPreset(preset) {
     Audio.playClick();
-    if (preset === 'farm') { camGoalTarget.set(0, 0, 2); camGoalDist = 56; camPitch = 0.72; }
-    else if (preset === 'hub') { camGoalTarget.set(0, 0, 0); camGoalDist = 25; camPitch = 0.62; }
+    const isMob = window.innerWidth < 760;
+    if (preset === 'farm') { camGoalTarget.set(0, 0, 2); camGoalDist = isMob ? 72 : 56; camPitch = isMob ? 0.82 : 0.72; }
+    else if (preset === 'hub') { camGoalTarget.set(0, 0, 0); camGoalDist = isMob ? 34 : 25; camPitch = 0.65; }
   }
 
   // ==========================================================================
