@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAFRA REAL 3D — Estratégia Agronômica (Estilo Travian)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Viewport 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Plaquinhas 3D->2D estilo Travian + Pop-ups Flutuantes Animados -->
+  <div id="floating-labels" class="floating-labels"></div>
+  <div id="float-popups" class="floating-labels"></div>
+
+  <!-- Boot Overlay -->
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-card">
+      <h1>SAFRA REAL 3D</h1>
+      <p id="boot-status">Preparando a fazenda, clima e estações do ano...</p>
+    </div>
+  </div>
+
+  <!-- Barra Superior -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">SAFRA REAL 3D</div>
+        <div class="rank-mini" id="hud-rank" title="Ganhe XP plantando, colhendo e cumprindo missões para bônus permanentes!">
+          ⭐ Nv.1 Produtor Iniciante
+        </div>
+        <div class="xp-bar-mini"><div id="hud-xp-fill" class="xp-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="top-stats">
+      <div class="stat-pill money">
+        <span class="label">CAIXA</span>
+        <strong id="hud-money">R$ 28.000</strong>
+      </div>
+      <div class="stat-pill">
+        <span class="label">TRATORES</span>
+        <strong id="hud-tractors">1/1 Livres</strong>
+      </div>
+      <div class="stat-pill">
+        <span class="label">SILO</span>
+        <strong id="hud-silo">0 / 500 sc</strong>
+      </div>
+      <div class="stat-pill season" id="hud-season-pill" title="Cada estação favorece culturas diferentes!">
+        <span class="label" id="hud-season-sub">ESTAÇÃO • DIA 1/7</span>
+        <strong id="hud-season">☀️ Safra Verão</strong>
+      </div>
+      <div class="stat-pill">
+        <span class="label">DIA &amp; CLIMA</span>
+        <strong id="hud-weather">Dia 1 • ☀️ → ☀️⛅🌧️</strong>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <button class="btn-chip harvest-all" id="btn-harvest-all" style="display:none;" title="Despachar colheitadeiras para talhões maduros">🌾 Colher Prontos</button>
+      <div class="time-group" title="Câmera Rápida">
+        <button class="btn-chip" id="btn-cam-farm">🗺️ Fazenda</button>
+        <button class="btn-chip" id="btn-cam-hub">🏠 Sede</button>
+      </div>
+      <div class="time-group">
+        <button class="btn-chip" data-speed="1">1x</button>
+        <button class="btn-chip" data-speed="3">3x</button>
+        <button class="btn-chip" data-speed="10">10x</button>
+        <button class="btn-chip accent" id="btn-skip-day" title="Avançar 1 dia (Tecla 4)">+1 Dia</button>
+      </div>
+      <button class="btn-icon" id="btn-mute" title="Áudio">🔊</button>
+      <button class="btn-icon" id="btn-save" title="Salvar">💾</button>
+      <button class="btn-icon danger" id="btn-reset" title="Novo Jogo">↺</button>
+    </div>
+  </header>
+
+  <!-- Painel Esquerdo: Missões Renováveis + Filas Travian + Talhões -->
+  <aside class="panel panel-left">
+    <div class="panel-header">
+      <span>🎯 Missões Ativas</span>
+      <span id="missions-done-badge" class="badge gold">0 feitas</span>
+    </div>
+    <div id="hud-missions-list" class="missions-hud-list"></div>
+
+    <div class="panel-header" style="margin-top:11px;">
+      <span>⏱️ Filas (Tratores &amp; Obras)</span>
+      <span id="queue-count-badge" class="badge">0</span>
+    </div>
+    <div id="queues-list" class="queues-list">
+      <div class="empty-hint">Tratores prontos no pátio!</div>
+    </div>
+
+    <div class="panel-header" style="margin-top:11px;">
+      <span>🛰️ Mapa 3D</span>
+    </div>
+    <div class="overlay-bar">
+      <button class="ov-btn active" data-ov="normal">Real</button>
+      <button class="ov-btn" data-ov="ph">pH</button>
+      <button class="ov-btn" data-ov="moisture">Água</button>
+      <button class="ov-btn" data-ov="residue">Palha</button>
+      <button class="ov-btn" data-ov="ndvi">NDVI</button>
+    </div>
+
+    <div class="panel-header" style="margin-top:11px;">
+      <span>🌾 Talhões (Clique p/ focar)</span>
+    </div>
+    <div id="fields-quick-list" class="fields-quick-list"></div>
+  </aside>
+
+  <!-- Painel Direito: Inspector com Abas Limpas (Plantar / Manejo / Evoluir) -->
+  <aside class="panel panel-right" id="inspector-panel">
+    <div id="inspector-content"></div>
+  </aside>
+
+  <!-- Card de Evento Narrativo Imersivo de Safra -->
+  <div id="event-card" class="event-card" style="display:none;"></div>
+
+  <!-- Toasts -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Dock Inferior -->
+  <nav class="bottom-dock">
+    <button class="dock-btn" data-modal="hub"><span>🏠</span>Sede &amp; Obras</button>
+    <button class="dock-btn" data-modal="supplies"><span>🛒</span>Insumos</button>
+    <button class="dock-btn" data-modal="fleet"><span>🚜</span>Frota</button>
+    <button class="dock-btn" data-modal="market"><span>📈</span>Silo &amp; Bolsa</button>
+    <button class="dock-btn" data-modal="guide"><span>🏆</span>Carreira &amp; Diário</button>
+  </nav>
+
+  <!-- Modal -->
+  <div id="modal-backdrop" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Painel</h2>
+        <button class="btn-close" id="modal-close">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Carregamento resiliente do Three.js -->
+  <script>
+    (function boot() {
+      const cdns = [
+        'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
+        'https://unpkg.com/three@0.147.0/build/three.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+      ];
+      const scripts = [
+        'js/agronomy.js',
+        'js/audio.js',
+        'js/world.js',
+        'js/machines.js',
+        'js/ui.js',
+        'js/main.js'
+      ];
+      function loadScript(src, ok, err) {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok; s.onerror = err;
+        document.body.appendChild(s);
+      }
+      function loadApp(i) {
+        if (i >= scripts.length) {
+          document.getElementById('boot-overlay').style.display = 'none';
+          window.SafraSim.Game.init();
+          return;
+        }
+        loadScript(scripts[i], () => loadApp(i + 1), () => {
+          document.getElementById('boot-status').textContent = 'Erro ao carregar ' + scripts[i];
+        });
+      }
+      function tryCdn(i) {
+        if (i >= cdns.length) {
+          document.getElementById('boot-status').innerHTML = 'Erro ao carregar Three.js. Verifique a internet e recarregue.';
+          return;
+        }
+        loadScript(cdns[i], () => window.THREE ? loadApp(0) : tryCdn(i + 1), () => tryCdn(i + 1));
+      }
+      tryCdn(0);
+    })();
+  </script>
+</body>
+</html>
